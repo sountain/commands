@@ -114,18 +114,24 @@ function plural(n,one,few,many){const d=n%10,h=n%100;return d===1&&h!==11?one:d>
 function commandCount(n){return n+' '+(lang==='ru'?plural(n,'команда','команды','команд'):n===1?'command':'commands')}
 function replyCount(n){return n+' '+(lang==='ru'?plural(n,'ответ','ответа','ответов'):n===1?'reply':'replies')}
 function setActive(id){document.querySelectorAll('#section-nav a').forEach(a=>{if(a.hash==='#'+id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}
-let sectionObserver;
+let sectionFrame=0;
 function watchSections(){
- sectionObserver?.disconnect();
- const offset=Math.max(innerWidth<=1000?86:38,Math.min(200,innerHeight*.25));
- sectionObserver=new IntersectionObserver(()=>{
+ if(sectionFrame)return;
+ sectionFrame=requestAnimationFrame(()=>{
+  sectionFrame=0;
   const sections=[...root.querySelectorAll('section')];
-  const above=sections.filter(s=>s.getBoundingClientRect().top<=offset);
-  const active=above.at(-1)||sections.find(s=>s.getBoundingClientRect().bottom>offset);
-  if(active)setActive(active.id);
- },{rootMargin:`-${offset}px 0px -55% 0px`,threshold:0});
- root.querySelectorAll('section').forEach(s=>sectionObserver.observe(s));
+  if(!sections.length)return;
+  const scroller=document.scrollingElement;
+  const bottom=scroller.scrollHeight-scroller.clientHeight;
+  const atEnd=bottom>0&&bottom-scroller.scrollTop<=2;
+  const offset=Math.max(innerWidth<=1000?86:38,Math.min(200,innerHeight*.25));
+  const active=atEnd?sections.at(-1):sections.findLast(section=>section.getBoundingClientRect().top<=offset)||sections[0];
+  setActive(active.id);
+ });
 }
+addEventListener('scroll',watchSections,{passive:true});
+addEventListener('resize',watchSections);
+new ResizeObserver(watchSections).observe(root);
 function navigateSection(id,updateHistory=true){
  if(search.value){search.value='';render()}
  const target=document.getElementById(id);if(!target)return;
